@@ -73,7 +73,10 @@ fun createToolbarKey(context: Context, key: ToolbarKey): ImageButton {
     button.setPadding(padding, padding, padding, padding)
     button.tag = key
     button.contentDescription = key.name.lowercase().getStringResourceOrName("", context)
-    button.setBackgroundResource(R.drawable.toolbar_key_background)
+    button.setBackgroundResource(
+        if (key == VOICE) R.drawable.toolbar_key_circle_background
+        else R.drawable.toolbar_key_flat_background
+    )
     
     val index = if (key.name.startsWith("CUSTOM_AI_")) {
         key.name.removePrefix("CUSTOM_AI_").toIntOrNull()
@@ -244,6 +247,7 @@ fun setToolbarButtonActivatedState(button: ImageButton) {
     val colors = Settings.getValues().mColors
     val hasActiveBackground = isLiveStyle || (activated && button.tag in listOf(INCOGNITO, ONE_HANDED, SPLIT, AUTOCORRECT, AUTO_CAP, FORCE_AUTO_CAPS, SELECT_MODE))
     if (hasActiveBackground) {
+        button.setBackgroundResource(R.drawable.toolbar_key_circle_background)
         val enabledBgColor = colors.get(ColorType.TOOL_BAR_KEY_ENABLED_BACKGROUND)
         button.background?.let { DrawableCompat.setTint(it, enabledBgColor) }
         colors.setColor(button.background, ColorType.TOOL_BAR_KEY_ENABLED_BACKGROUND)
@@ -258,12 +262,26 @@ fun setToolbarButtonActivatedState(button: ImageButton) {
             val iconColor = if (isLightBg) Color.DKGRAY else colors.get(ColorType.ACTION_KEY_ICON)
             button.drawable.colorFilter = BlendModeColorFilterCompat.createBlendModeColorFilterCompat(iconColor, BlendModeCompat.SRC_IN)
         }
-    } else {
+    } else if (button.tag == VOICE) {
+        button.setBackgroundResource(R.drawable.toolbar_key_circle_background)
         button.background?.let {
             DrawableCompat.setTintList(it, null)
             it.clearColorFilter()
         }
         colors.setColor(button.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
+        if (button.drawable != null) {
+            button.clearColorFilter()
+            button.drawable.clearColorFilter()
+            button.drawable.colorFilter = null
+            DrawableCompat.setTintList(button.drawable, null)
+            colors.setColor(button, ColorType.TOOL_BAR_KEY)
+        }
+    } else {
+        button.setBackgroundResource(R.drawable.toolbar_key_flat_background)
+        button.background?.let {
+            DrawableCompat.setTintList(it, null)
+            it.clearColorFilter()
+        }
         if (button.drawable != null) {
             button.clearColorFilter()
             button.drawable.clearColorFilter()
@@ -393,18 +411,15 @@ private val excludedKeys by lazy {
 }
 
 val defaultToolbarPref by lazy {
-    val default = when (helium314.keyboard.latin.BuildConfig.FLAVOR) {
-        "offline" -> listOf(SETTINGS, VOICE, CLIPBOARD, HANDWRITING, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, INCOGNITO, COPY, PASTE, PROOFREAD, TRANSLATE, TEXT_EDIT, AUTOCORRECT)
-        else -> listOf(SETTINGS, VOICE, CLIPBOARD, HANDWRITING, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, PROOFREAD, TRANSLATE, INCOGNITO, TOUCHPAD, TEXT_EDIT, AUTOCORRECT, FLOATING, NUMPAD, COPY, PASTE, SELECT_ALL, SELECT_MODE)
-    }
-        
+    val default = listOf(GIF, CLIPBOARD, SETTINGS, ONE_HANDED, VOICE)
+
     val others = entries.filterNot { it in default || it in excludedKeys }
     default.joinToString(Separators.ENTRY) { it.name + Separators.KV + true } + Separators.ENTRY +
             others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
 }
 
 val defaultPinnedToolbarPref by lazy {
-    val pinnedDefault = listOf(CLIPBOARD, PROOFREAD, TOUCHPAD, TEXT_EDIT, FLOATING)
+    val pinnedDefault = listOf(VOICE)
 
     entries.filterNot { it in excludedKeys }.joinToString(Separators.ENTRY) {
         it.name + Separators.KV + (it in pinnedDefault)
@@ -461,6 +476,12 @@ fun getEnabledToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(pref
 fun getPinnedToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref)
 
 fun getEnabledClipboardToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, defaultClipboardToolbarPref, flavorExcludedKeys)
+
+fun getAllAvailableToolbarKeys(prefs: SharedPreferences): List<ToolbarKey> {
+    return entries.filterNot { key ->
+        key in excludedKeys || (key.name.startsWith("CUSTOM_AI_") && !isCustomAiKeyConfigured(prefs, key.name))
+    }
+}
 
 fun addPinnedKey(prefs: SharedPreferences, key: ToolbarKey) {
     // remove the existing version of this key and add the enabled one after the last currently enabled key

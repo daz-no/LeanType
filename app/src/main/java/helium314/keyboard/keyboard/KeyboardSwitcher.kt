@@ -92,6 +92,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     private var mOcrCameraView: OcrCameraView? = null
     private var mOcrResultView: OcrResultView? = null
     private var mTouchpadView: TouchpadView? = null
+    private var mToolbarToolsPanelView: helium314.keyboard.latin.suggestions.ToolbarToolsPanelView? = null
     private var mGifPickerView: helium314.keyboard.latin.gif.GifPickerView? = null
     var editorSession: Long = 1L
         private set
@@ -560,6 +561,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         } else {
             mTouchpadView?.visibility = View.GONE
         }
+        mToolbarToolsPanelView?.visibility = View.GONE
+        mSuggestionStripView?.setToolbarToolsPanelOpen(false)
         // Any return to the main keyboard ends the touchpad, so bring back the one-handed controls it hid
         mKeyboardViewWrapper?.oneHandedControlsHidden = PointerTracker.sPersistentTouchpadModeActive && visibility == View.VISIBLE
     }
@@ -572,6 +575,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         }
         PointerTracker.sPersistentTouchpadModeActive = false
         mTouchpadView?.visibility = View.GONE
+        mToolbarToolsPanelView?.visibility = View.GONE
+        mSuggestionStripView?.setToolbarToolsPanelOpen(false)
         KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
         mMainKeyboardFrame?.visibility = View.VISIBLE
         mKeyboardViewWrapper?.visibility = View.VISIBLE
@@ -687,6 +692,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         }
         PointerTracker.sPersistentTouchpadModeActive = false
         mTouchpadView?.visibility = View.GONE
+        mToolbarToolsPanelView?.visibility = View.GONE
+        mSuggestionStripView?.setToolbarToolsPanelOpen(false)
         KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
         mMainKeyboardFrame?.visibility = View.VISIBLE
         mKeyboardViewWrapper?.visibility = View.VISIBLE
@@ -733,6 +740,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         hideGifPicker()
         PointerTracker.sPersistentTouchpadModeActive = false
         mTouchpadView?.visibility = View.GONE
+        mToolbarToolsPanelView?.visibility = View.GONE
+        mSuggestionStripView?.setToolbarToolsPanelOpen(false)
         KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
         mMainKeyboardFrame?.visibility = View.VISIBLE
         mKeyboardView?.let {
@@ -772,6 +781,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         if (DEBUG_ACTION) Log.d(TAG, "showOcrResult")
         PointerTracker.sPersistentTouchpadModeActive = false
         mTouchpadView?.visibility = View.GONE
+        mToolbarToolsPanelView?.visibility = View.GONE
+        mSuggestionStripView?.setToolbarToolsPanelOpen(false)
         KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
         mMainKeyboardFrame?.visibility = View.VISIBLE
         mKeyboardView?.let {
@@ -1128,6 +1139,79 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     val touchpadView: TouchpadView? get() = mTouchpadView
 
+    fun showToolbarToolsPanel() {
+        val panel = mToolbarToolsPanelView ?: return
+        val kbView = mKeyboardView ?: return
+        hideGifPicker()
+        PointerTracker.sPersistentTouchpadModeActive = false
+        mTouchpadView?.visibility = View.GONE
+        mEmojiPalettesView?.visibility = View.GONE
+        mClipboardHistoryView?.visibility = View.GONE
+        mHandwritingView?.visibility = View.GONE
+        mOcrCameraView?.visibility = View.GONE
+        mOcrResultView?.visibility = View.GONE
+        kbView.visibility = View.INVISIBLE
+        mKeyboardViewWrapper?.oneHandedControlsHidden = true
+
+        panel.setPadding(
+            kbView.paddingLeft,
+            kbView.paddingTop,
+            kbView.paddingRight,
+            kbView.paddingBottom
+        )
+        panel.onToolSelected = { key ->
+            hideToolbarToolsPanel(restoreKeyboard = true)
+            val code = helium314.keyboard.latin.utils.getCodeForToolbarKey(key)
+            if (code != helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.UNSPECIFIED) {
+                mLatinIME?.mKeyboardActionListener?.onCodeInput(
+                    code,
+                    helium314.keyboard.latin.common.Constants.SUGGESTION_STRIP_COORDINATE,
+                    helium314.keyboard.latin.common.Constants.SUGGESTION_STRIP_COORDINATE,
+                    false
+                )
+            }
+        }
+        panel.onEditToolbarClicked = {
+            hideToolbarToolsPanel(restoreKeyboard = true)
+        }
+        panel.populate(Settings.getValues().mColors)
+        panel.visibility = View.VISIBLE
+        val duration = Settings.getAnimationDuration(60)
+        if (duration > 0L) {
+            panel.alpha = 0.5f
+            panel.animate()?.cancel()
+            panel.animate()?.alpha(1f)?.setDuration(duration)?.start()
+        } else {
+            panel.animate()?.cancel()
+            panel.alpha = 1f
+        }
+        mSuggestionStripView?.setToolbarToolsPanelOpen(true)
+        mMainKeyboardFrame?.visibility = View.VISIBLE
+        mKeyboardViewWrapper?.requestLayout()
+    }
+
+    fun hideToolbarToolsPanel(restoreKeyboard: Boolean = true) {
+        val panel = mToolbarToolsPanelView ?: return
+        if (panel.visibility != View.VISIBLE && mSuggestionStripView?.isToolbarToolsPanelOpen != true) return
+        panel.animate()?.cancel()
+        panel.visibility = View.GONE
+        panel.alpha = 1f
+        mSuggestionStripView?.setToolbarToolsPanelOpen(false)
+        if (restoreKeyboard) {
+            mKeyboardView?.visibility = View.VISIBLE
+            mKeyboardViewWrapper?.oneHandedControlsHidden = false
+            mKeyboardViewWrapper?.requestLayout()
+        }
+    }
+
+    fun toggleToolbarToolsPanel() {
+        if (isShowingToolbarToolsPanel) {
+            hideToolbarToolsPanel(restoreKeyboard = true)
+        } else {
+            showToolbarToolsPanel()
+        }
+    }
+
     /** Whether "ABC" on the clipboard or numpad should go back to the text editing panel they were opened from */
     fun takeReturnToTextEdit(): Boolean {
         val fromClipboard = mClipboardReturnsToTextEdit && isShowingClipboardHistory
@@ -1278,8 +1362,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     val isTouchpadShowing: Boolean
         get() = mTouchpadView?.let { it.isShown || it.visibility == View.VISIBLE } == true
 
+    val isShowingToolbarToolsPanel: Boolean
+        get() = mToolbarToolsPanelView?.let { it.isShown || it.visibility == View.VISIBLE } == true
+
     val isSecondaryViewShowing: Boolean
-        get() = isGifPickerShowing || isShowingEmojiPalettes || isShowingClipboardHistory || isOcrShowing || isHandwritingShowing || isTouchpadShowing
+        get() = isGifPickerShowing || isShowingEmojiPalettes || isShowingClipboardHistory || isOcrShowing || isHandwritingShowing || isTouchpadShowing || isShowingToolbarToolsPanel
 
     val isShowingPopupKeysPanel: Boolean
         get() {
@@ -1467,6 +1554,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
         val touchpadView = inputView.findViewById<TouchpadView>(R.id.touchpad_view)
         mTouchpadView = touchpadView
+        mToolbarToolsPanelView = inputView.findViewById(R.id.toolbar_tools_panel_view)
         if (PointerTracker.sPersistentTouchpadModeActive && touchpadView != null) {
             val listener = mLatinIME?.mKeyboardActionListener
             if (listener is KeyboardActionListenerImpl) {

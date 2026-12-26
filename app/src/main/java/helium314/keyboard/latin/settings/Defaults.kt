@@ -264,10 +264,10 @@ object Defaults {
     const val PREF_TOOLBAR_LONG_PRESS_HINT = true
     val PREF_PINNED_TOOLBAR_KEYS = defaultPinnedToolbarPref
     val PREF_TOOLBAR_KEYS = defaultToolbarPref
-    const val PREF_AUTO_SHOW_TOOLBAR = false
+    const val PREF_AUTO_SHOW_TOOLBAR = true
     const val PREF_AUTO_SHOW_TOOLBAR_ON_SELECT = false
     const val PREF_AUTO_HIDE_TOOLBAR = true
-    const val PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS = false
+    const val PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS = true
     const val PREF_TOOLBAR_SWIPE_DOWN_DISMISS = false
     const val PREF_TOOLBAR_SWIPE_UP_GESTURE = "none"
     const val PREF_TOOLBAR_SWIPE_DOWN_GESTURE = "none"

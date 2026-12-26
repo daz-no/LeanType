@@ -55,6 +55,11 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone" />
+        <helium314.keyboard.latin.suggestions.ToolbarToolsPanelView
+            android:id="@+id/toolbar_tools_panel_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
 
         <ImageButton

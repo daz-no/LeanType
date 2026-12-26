@@ -156,7 +156,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private var toolbarRow: LinearLayout? = null
     private var missingDictPromptView: TextView? = null
-    private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
+    private val toolbarArrowIcon = ContextCompat.getDrawable(context, R.drawable.ic_toolbar_grid)?.mutate()
+        ?: KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
+    private val toolbarCloseIcon = ContextCompat.getDrawable(context, R.drawable.ic_toolbar_close)?.mutate()
+    var isToolbarToolsPanelOpen: Boolean = false
+        private set
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
@@ -214,7 +218,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (settingsValues.mRememberToolbarState) {
             isToolbarManuallyOpen = context.prefs().getBoolean(Settings.PREF_TOOLBAR_EXPANDED, settingsValues.mAutoShowToolbar)
         } else {
-            isToolbarManuallyOpen = settingsValues.mAutoShowToolbar
+            isToolbarManuallyOpen = false
         }
         
         val colors = settingsValues.mColors
@@ -230,12 +234,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         expandLp.width = toolbarHeight // we want it square
         (expandLp as? LinearLayout.LayoutParams)?.gravity = Gravity.CENTER_VERTICAL
         toolbarExpandKey.layoutParams = expandLp
-        toolbarExpandKey.setBackgroundResource(R.drawable.toolbar_key_background)
+        toolbarExpandKey.setBackgroundResource(R.drawable.toolbar_key_flat_background)
         val density = resources.displayMetrics.density
         val expandPadding = Math.round(toolbarHeight * 0.16f).coerceIn((2 * density).toInt(), (toolbarHeight / 4))
         toolbarExpandKey.setPadding(expandPadding, expandPadding, expandPadding, expandPadding)
         colors.setColor(toolbarExpandKey, ColorType.TOOL_BAR_EXPAND_KEY)
-        colors.setColor(toolbarExpandKey.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
 
         // background indicator for pinned keys
         val color = colors.get(ColorType.TOOL_BAR_KEY_ENABLED_BACKGROUND) or -0x1000000 // ignore alpha (in Java this is more readable 0xFF000000)
@@ -247,9 +250,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (mToolbarMode == ToolbarMode.TOOLBAR_KEYS) {
             setToolbarVisibility(true, saveState = false)
         } else if (mToolbarMode == ToolbarMode.EXPANDABLE) {
-            // Always start with toolbar collapsed (unless auto-show is enabled)
-            isToolbarManuallyOpen = settingsValues.mAutoShowToolbar
-            setToolbarVisibility(isToolbarManuallyOpen, saveState = false)
+            val initialVisible = if (settingsValues.mRememberToolbarState) isToolbarManuallyOpen else settingsValues.mAutoShowToolbar
+            setToolbarVisibility(initialVisible, saveState = false)
         }
 
         // toolbar keys setup
@@ -423,7 +425,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val suppressToolbarForAutofill = isExternalSuggestionVisible && (isPassword || !isToolbarManuallyOpen || isVoiceActive)
             val forceToolbar = mode == ToolbarMode.TOOLBAR_KEYS && !suppressToolbarForAutofill
             val effectiveToolbarVisible = !suppressToolbarForAutofill && (forceToolbar || toolbarVisible)
-            val showPinned = !locked && !effectiveToolbarVisible && mode != ToolbarMode.SUGGESTION_STRIP && !isVoiceActive
+            val keepPinnedWithToolbar = Settings.getValues().mAutoHidePinnedKeys
+            val showPinned = !locked && (!effectiveToolbarVisible || keepPinnedWithToolbar) && mode != ToolbarMode.SUGGESTION_STRIP && !isVoiceActive
             val duration = Settings.getAnimationDuration(60)
             val prevToolbarVisible = toolbarContainer.isVisible
             val nextToolbarVisible = !locked && effectiveToolbarVisible
@@ -530,6 +533,41 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         setToolbarVisibility(false, saveState = saveState)
     }
 
+    fun setToolbarToolsPanelOpen(open: Boolean) {
+        if (isToolbarToolsPanelOpen == open) return
+        isToolbarToolsPanelOpen = open
+        updateExpandKeyAppearance()
+        val settingsValues = Settings.getValues()
+        if (settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE && !settingsValues.mSplitToolbar) {
+            if (open) {
+                setToolbarVisibility(true, saveState = false)
+            } else {
+                val hasNoSuggestions = suggestedWords.isEmpty || suggestedWords.isPunctuationSuggestions
+                val shouldShow = when {
+                    isToolbarManuallyOpen -> true
+                    settingsValues.mAutoShowToolbarNoSuggestions && hasNoSuggestions -> true
+                    settingsValues.mAutoHideToolbar && !hasNoSuggestions -> false
+                    else -> false
+                }
+                setToolbarVisibility(shouldShow, saveState = false)
+            }
+        }
+    }
+
+    private fun updateExpandKeyAppearance() {
+        val colors = Settings.getValues().mColors
+        if (isToolbarToolsPanelOpen) {
+            toolbarExpandKey.setImageDrawable(toolbarCloseIcon ?: toolbarArrowIcon)
+            toolbarExpandKey.setBackgroundResource(R.drawable.toolbar_key_circle_background)
+            colors.setColor(toolbarExpandKey, ColorType.TOOL_BAR_EXPAND_KEY)
+            colors.setColor(toolbarExpandKey.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
+        } else {
+            toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
+            toolbarExpandKey.setBackgroundResource(R.drawable.toolbar_key_flat_background)
+            colors.setColor(toolbarExpandKey, ColorType.TOOL_BAR_EXPAND_KEY)
+        }
+    }
+
     /** Refresh toolbar and suggestions visibility and keys when starting input view. */
     fun onStartInputView() {
         val settingsValues = Settings.getValues()
@@ -587,12 +625,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             getMissingDictPromptView(currentLocale, isCompact)
         } else null
 
-        layoutHelper.chipHeight = SuggestionChip.height(getEffectiveKeyDimension(), resources)
-        startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
-            context, suggestedWords, suggestionsStrip, this, promptView
-        )
-        updateKeys()
-        // Update toolbar visibility state
+        // Update toolbar visibility BEFORE laying out suggestions so suggestionsStrip is visible
+        // and we can compute the accurate available width between the expand key and pinned keys.
         if (settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE && !settingsValues.mSplitToolbar) {
             val hasNoSuggestions = (suggestions.isEmpty || suggestions.isPunctuationSuggestions) && !isMissingDict
             val shouldShow = when {
@@ -603,7 +637,34 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
             setToolbarVisibility(shouldShow, saveState = false)
         }
+
+        val fallbackStripWidth = computeAvailableSuggestionsStripWidth(settingsValues)
+        layoutHelper.chipHeight = SuggestionChip.height(getEffectiveKeyDimension(), resources)
+        startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
+            context, suggestedWords, suggestionsStrip, this, promptView, fallbackStripWidth
+        )
+        updateKeys()
         updateSplitToolbarState()
+    }
+
+    private fun computeAvailableSuggestionsStripWidth(settingsValues: helium314.keyboard.latin.settings.SettingsValues): Int {
+        val floatingWidth = ResourceUtils.getFloatingKeyboardWidth()
+        val keyboardWidth = if (floatingWidth > 0) floatingWidth else ResourceUtils.getKeyboardWidth(context, settingsValues)
+        val totalWidth = (if (width > 0) width else measuredWidth).takeIf { it > 0 } ?: keyboardWidth
+        if (settingsValues.mSplitToolbar) return totalWidth
+
+        val singleKeyWidth = getEffectiveKeyDimension()
+        val expandKeyWidth = if (toolbarExpandKey.isVisible) {
+            if (toolbarExpandKey.width > 0 && toolbarExpandKey.width <= totalWidth) toolbarExpandKey.width else singleKeyWidth
+        } else 0
+        val pinnedKeysWidth = if (pinnedKeys.isVisible) {
+            val visiblePinned = (0 until pinnedKeys.childCount).count {
+                val c = pinnedKeys.getChildAt(it)
+                c != null && c.visibility != View.GONE
+            }
+            if (pinnedKeys.width > 0 && pinnedKeys.width <= totalWidth) pinnedKeys.width else visiblePinned * singleKeyWidth
+        } else 0
+        return (totalWidth - expandKeyWidth - pinnedKeysWidth).coerceAtLeast(0)
     }
 
     fun pickSuggestionByVisualPosition(positionInStrip: Int): Boolean {
@@ -1161,6 +1222,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
         val tag = view.tag
         if (tag is ToolbarKey) {
+            if (isToolbarToolsPanelOpen) {
+                KeyboardSwitcher.getInstance().hideToolbarToolsPanel(restoreKeyboard = true)
+            }
             val code = getCodeForToolbarKey(tag)
             if (code != KeyCode.UNSPECIFIED) {
                 Log.d(TAG, "click toolbar key $tag")
@@ -1171,9 +1235,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
         if (view === toolbarExpandKey) {
-            val willBeVisible = toolbarContainer.visibility != VISIBLE
-            isToolbarManuallyOpen = willBeVisible
-            setToolbarVisibility(willBeVisible, saveState = true)
+            KeyboardSwitcher.getInstance().toggleToolbarToolsPanel()
         }
 
         // tag for word views is set in SuggestionStripLayoutHelper (setupWordViewsTextAndColor, layoutPunctuationSuggestions)
@@ -1504,7 +1566,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val split = settingsValues.mSplitToolbar
 
         val toolbarIsExpandable = settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE
-        toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
+        updateExpandKeyAppearance()
 
         val hideToolbarKeys = isDeviceLocked(context)
         // Keep click listener active in split mode (though key is hidden, better to leave logic clean)
@@ -1522,8 +1584,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
             updateVoiceKey() // Re-apply voice logic to pinned keys
             val count = Settings.getValues().mSuggestionsCountInStrip
-            val splitCount = Math.max(5, count)
-            layoutHelper.setSuggestionsCountInStrip(splitCount)
+            layoutHelper.setSuggestionsCountInStrip(count)
             if (toolbarContainer.width == 0 || !toolbarContainer.isLaidOut) {
                 toolbarContainer.post { applyToolbarKeyLayoutParams(true) }
             } else {
@@ -1771,10 +1832,17 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (toolbarExpandKey.width > 0 && toolbarExpandKey.width <= width) toolbarExpandKey.width else singleKeyWidth
         } else 0
 
+        val pinnedKeysWidth = if (!isSplit && pinnedKeys.isVisible) {
+            val visiblePinned = (0 until pinnedKeys.childCount).count {
+                val c = pinnedKeys.getChildAt(it)
+                c != null && c.visibility != View.GONE
+            }
+            if (pinnedKeys.width > 0 && pinnedKeys.width <= width) pinnedKeys.width else visiblePinned * singleKeyWidth
+        } else 0
         val floatingWidth = ResourceUtils.getFloatingKeyboardWidth()
         val keyboardWidth = if (floatingWidth > 0) floatingWidth else ResourceUtils.getKeyboardWidth(context, Settings.getValues())
         val currentStripWidth = (if (width > 0) width else measuredWidth).takeIf { it > 0 } ?: keyboardWidth
-        val fallbackAvailableWidth = (currentStripWidth - expandKeyWidth).coerceAtLeast(0)
+        val fallbackAvailableWidth = (currentStripWidth - expandKeyWidth - pinnedKeysWidth).coerceAtLeast(0)
 
         val containerWidth = (if (toolbarContainer.width > 0 && toolbarContainer.width <= currentStripWidth) {
             toolbarContainer.width
@@ -1803,9 +1871,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         val density = resources.displayMetrics.density
         val keyPadding = Math.round(singleKeyWidth * 0.15f).coerceIn((3 * density).toInt(), (singleKeyWidth / 4))
-        // Floating mode: keep full toolbar keys square like the pinned keys and spread them with
-        // margins, instead of stretching each key to an equal share of the strip width
-        val spreadWithMargins = useEqualSpacing && FloatingKeyboardManager.isFloatingMode(context)
+        // Keep toolbar keys square so circular backgrounds (e.g., voice key, active toggles) stay round
+        // and distribute them evenly across the strip with equal margins.
+        val spreadWithMargins = useEqualSpacing
         val sideMargin = if (spreadWithMargins) {
             ((containerWidth - visibleCount * singleKeyWidth) / (2 * visibleCount)).coerceAtLeast(0)
         } else 0
