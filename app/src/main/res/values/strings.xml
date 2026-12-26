@@ -253,6 +253,10 @@
     <string name="center_typed_word">Always show typed word in the middle</string>
     <!-- Description for the center typed word setting -->
     <string name="center_typed_word_summary">The word you are typing stays in the middle, the auto-correction is shown next to it</string>
+    <!-- Option to show the typed word in the leftmost suggestion slot and save it to personal dictionary on tap -->
+    <string name="left_typed_word_save">Track typed word on left &amp; save on tap</string>
+    <!-- Description for the left typed word save setting -->
+    <string name="left_typed_word_save_summary">Show what you are typing in the left suggestion slot; tap it to keep and save to your local dictionary</string>
     <!-- Option to enable using next word suggestions. After the user types a space, with this option on, the keyboard will try to predict the next word. -->
     <string name="bigram_prediction">Next-word suggestions</string>
     <!-- Description for "next word suggestion" option. This displays suggestions even when there is no input, based on the previous word. -->
@@ -2123,6 +2127,7 @@ New dictionary:
     <string name="error_getting_suggestions">Error getting suggestions</string>
     <string name="ai_error_format">AI Error: %s</string>
     <string name="suggestion_word_removed">\"%1$s\" removed</string>
+    <string name="suggestion_word_saved">\"%1$s\" saved</string>
     <string name="key_set">Key set</string>
     <string name="key_not_set">Not set</string>
     <string name="default_proofreading">Default (Proofreading)</string>

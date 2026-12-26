@@ -112,6 +112,9 @@ interface DictionaryFacilitator {
         blockPotentiallyOffensive: Boolean
     )
 
+    /** Immediately saves a manually tapped typed word to local user history and personal dictionary. Returns true if newly saved. */
+    fun learnAndSaveTypedWord(word: String, wasAutoCapitalized: Boolean): Boolean = false
+
     /** adjust confidences for multilingual typing */
     fun adjustConfidences(word: String, wasAutoCapitalized: Boolean)
 

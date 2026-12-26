@@ -354,6 +354,7 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         const val PREF_BACKSPACE_REPEAT_DELETES_WORDS = "backspace_repeat_deletes_words"
         const val PREF_CENTER_SUGGESTION_TEXT_TO_ENTER = "center_suggestion_text_to_enter"
         const val PREF_CENTER_TYPED_WORD = "center_typed_word"
+        const val PREF_LEFT_TYPED_WORD_SAVE = "left_typed_word_save"
         const val PREF_SHOW_SUGGESTIONS = "show_suggestions"
         const val PREF_ALWAYS_SHOW_SUGGESTIONS = "always_show_suggestions"
         const val PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT = "always_show_suggestions_except_web_text"

@@ -370,6 +370,13 @@ class InputLogic(
                 mDictionaryFacilitator.recordGestureCorrection(rawSuggestion, replacedWord)
         }
 
+        val shouldSaveTypedWord = settingsValues.mLeftTypedWordSave
+            && !settingsValues.mIncognitoModeEnabled
+            && suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED)
+            && !suggestionInfo.isEmoji
+            && !suggestedWords.isPrediction
+        val wasAutoCapTyped = mWordComposer.wasAutoCapitalized()
+
         val event = Event.createSuggestionPickedEvent(suggestionInfo)
         val inputTransaction = InputTransaction(
             settingsValues,
@@ -478,6 +485,13 @@ class InputLogic(
             }
         } finally {
             mConnection.endBatchEdit()
+        }
+        if (shouldSaveTypedWord) {
+            val saved = mDictionaryFacilitator.learnAndSaveTypedWord(rawSuggestion, wasAutoCapTyped)
+            if (saved) {
+                helium314.keyboard.keyboard.KeyboardSwitcher.getInstance()
+                    .showToast(mLatinIME.getString(helium314.keyboard.latin.R.string.suggestion_word_saved, rawSuggestion), true)
+            }
         }
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW)
         setInlineEmojiSearchAction(false)

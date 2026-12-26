@@ -198,6 +198,11 @@ internal class SuggestionStripLayoutHelper(
                 indexInSuggestedWords == SuggestedWords.INDEX_OF_AUTO_CORRECTION
         val isTypedWordValid = suggestedWords.mTypedWordValid &&
                 indexInSuggestedWords == SuggestedWords.INDEX_OF_TYPED_WORD
+        if (isLeftTypedWordMode(suggestedWords) && indexInSuggestedWords == SuggestedWords.INDEX_OF_TYPED_WORD
+            && !suggestedWords.mTypedWordValid && !TextUtils.isEmpty(word)
+        ) {
+            return "\"$word\""
+        }
         if (!isAutoCorrection && !isTypedWordValid) {
             return word
         }
@@ -215,7 +220,17 @@ internal class SuggestionStripLayoutHelper(
         return spannedWord
     }
 
+    private fun isLeftTypedWordMode(suggestedWords: SuggestedWords): Boolean =
+        Settings.getValues().mLeftTypedWordSave
+            && !suggestedWords.isPrediction
+            && !suggestedWords.isPunctuationSuggestions
+            && suggestedWords.size() > 0
+            && suggestedWords.getInfo(SuggestedWords.INDEX_OF_TYPED_WORD).isKindOf(SuggestedWordInfo.KIND_TYPED)
+
     private fun getPositionInSuggestionStrip(indexInSuggestedWords: Int, suggestedWords: SuggestedWords): Int {
+        if (isLeftTypedWordMode(suggestedWords)) {
+            return getLeftTypedWordPosition(indexInSuggestedWords, mSuggestionsCountInStrip, mCenterPositionInStrip)
+        }
         val settingsValues = Settings.getValues()
         val shouldOmitTypedWord = shouldOmitTypedWord(
             suggestedWords.mInputStyle,
@@ -411,7 +426,11 @@ internal class SuggestionStripLayoutHelper(
             return layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(suggestedWords, stripView, mSuggestionsCountInStrip)
         }
 
-        val wordCountToShow = suggestedWords.getWordCountToShow()
+        val wordCountToShow = if (isLeftTypedWordMode(suggestedWords)) {
+            suggestedWords.size()
+        } else {
+            suggestedWords.getWordCountToShow()
+        }
 
         if (promptView != null && wordCountToShow == 0) {
             val lp = LinearLayout.LayoutParams(
@@ -525,15 +544,17 @@ internal class SuggestionStripLayoutHelper(
         val centerInfo = (centerWordView.tag as? Int)?.let { suggestedWords.getInfo(it) }
         if (wordCountToShow == 1 || onlyCenterFits || (!isExpanderPreview(centerInfo)
                     && getTextScaleX(centerWordView.text, centerWidth, centerWordView.paint) < MIN_TEXT_XSCALE)) {
+            val singlePos = if (centerWordView.tag == null && mWordViews[0].tag != null) 0 else mCenterPositionInStrip
+            val singleWordView = mWordViews[singlePos]
             val countInStrip = 1
             mMoreSuggestionsAvailable = wordCountToShow > countInStrip
-            layoutWord(context, mCenterPositionInStrip, stripWidth - mPadding, suggestedWords)
-            stripView.addView(centerWordView)
-            setLayoutWeight(centerWordView, 1.0f, ViewGroup.LayoutParams.MATCH_PARENT)
+            layoutWord(context, singlePos, stripWidth - mPadding, suggestedWords)
+            stripView.addView(singleWordView)
+            setLayoutWeight(singleWordView, 1.0f, ViewGroup.LayoutParams.MATCH_PARENT)
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
-                layoutDebugInfo(mCenterPositionInStrip, placerView, stripWidth)
+                layoutDebugInfo(singlePos, placerView, stripWidth)
             }
-            val lastIndex = centerWordView.tag as? Int
+            val lastIndex = singleWordView.tag as? Int
             return (lastIndex ?: 0) + 1
         }
 
@@ -821,6 +842,29 @@ internal class SuggestionStripLayoutHelper(
                     (inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH) ||
                     (inputStyle == SuggestedWords.INPUT_STYLE_UPDATE_BATCH && gestureFloatingPreviewTextEnabled)
             return shouldShowUiToAcceptTypedWord && omitTypedWord
+        }
+
+        fun getLeftTypedWordPosition(
+            indexInSuggestedWords: Int,
+            countInStrip: Int,
+            centerPositionInStrip: Int
+        ): Int {
+            if (countInStrip <= 1) return if (indexInSuggestedWords == 0) 0 else -1
+            if (indexInSuggestedWords == SuggestedWords.INDEX_OF_TYPED_WORD) return 0
+            // Order remaining slots (1 until countInStrip) starting from center and expanding outward
+            val slots = ArrayList<Int>(countInStrip - 1)
+            val center = centerPositionInStrip.coerceIn(1, countInStrip - 1)
+            slots.add(center)
+            var offset = 1
+            while (slots.size < countInStrip - 1) {
+                val right = center + offset
+                if (right < countInStrip) slots.add(right)
+                val left = center - offset
+                if (left >= 1) slots.add(left)
+                offset++
+            }
+            val slotIndex = indexInSuggestedWords - 1
+            return if (slotIndex in slots.indices) slots[slotIndex] else -1
         }
 
         fun getPositionInSuggestionStrip(

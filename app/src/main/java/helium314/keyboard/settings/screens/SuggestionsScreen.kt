@@ -77,6 +77,7 @@ fun SuggestionsScreen(
             if (suggestionsEnabled) Settings.PREF_SUGGESTIONS_COUNT_IN_STRIP else null,
             if (suggestionsEnabled) Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER else null,
             if (suggestionsEnabled) Settings.PREF_CENTER_TYPED_WORD else null,
+            if (suggestionsEnabled) Settings.PREF_LEFT_TYPED_WORD_SAVE else null,
             Settings.PREF_SUGGEST_PUNCTUATION,
 
             // Prediction & learning
@@ -228,7 +229,18 @@ fun createSuggestionsSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_CENTER_TYPED_WORD,
         R.string.center_typed_word, R.string.center_typed_word_summary
     ) {
-        SwitchPreference(it, Defaults.PREF_CENTER_TYPED_WORD)
+        val prefs = LocalContext.current.prefs()
+        SwitchPreference(it, Defaults.PREF_CENTER_TYPED_WORD) { enabled ->
+            if (enabled) prefs.edit { putBoolean(Settings.PREF_LEFT_TYPED_WORD_SAVE, false) }
+        }
+    },
+    Setting(context, Settings.PREF_LEFT_TYPED_WORD_SAVE,
+        R.string.left_typed_word_save, R.string.left_typed_word_save_summary
+    ) {
+        val prefs = LocalContext.current.prefs()
+        SwitchPreference(it, Defaults.PREF_LEFT_TYPED_WORD_SAVE) { enabled ->
+            if (enabled) prefs.edit { putBoolean(Settings.PREF_CENTER_TYPED_WORD, false) }
+        }
     },
     Setting(context, Settings.PREF_SUGGEST_CLIPBOARD_CONTENT,
         R.string.suggest_clipboard_content, R.string.suggest_clipboard_content_summary

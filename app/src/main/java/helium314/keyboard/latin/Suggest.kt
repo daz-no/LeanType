@@ -229,10 +229,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         // If there is an incoming autocorrection, make sure typed word is shown, so user is able to override it.
         // Otherwise, if one of the relevant settings is enabled, show the typed word in the middle.
-        // (with mCenterTypedWord, the strip additionally moves the typed word to the middle when there is an autocorrection)
+        // (with mCenterTypedWord, the strip additionally moves the typed word to the middle when there is an autocorrection;
+        //  with mLeftTypedWordSave, index 0 is already pinned to the leftmost slot so we do not duplicate it)
         val indexOfTypedWord = if (hasAutoCorrection) 2 else 1
-        val centerTypedWord = Settings.getValues().mCenterSuggestionTextToEnter || Settings.getValues().mCenterTypedWord
-        if ((hasAutoCorrection || (centerTypedWord && !wordComposer.isResumed())
+        val leftTypedWordSave = Settings.getValues().mLeftTypedWordSave && !resultsArePredictions
+        val centerTypedWord = !leftTypedWordSave && (Settings.getValues().mCenterSuggestionTextToEnter || Settings.getValues().mCenterTypedWord)
+        if (!leftTypedWordSave && (hasAutoCorrection || (centerTypedWord && !wordComposer.isResumed())
                 || capitalizedTypedWord != wordComposer.typedWord)
             && suggestionsList.size >= indexOfTypedWord && !TextUtils.isEmpty(capitalizedTypedWord)) {
             if (typedWordFirstOccurrenceWordInfo != null) {

@@ -451,6 +451,44 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
     }
 
+    override fun learnAndSaveTypedWord(word: String, wasAutoCapitalized: Boolean): Boolean {
+        val trimmed = word.trim()
+        if (trimmed.length <= 1 || isMalformedWord(trimmed) || isBlacklisted(trimmed)) return false
+        if (trimmed.none { it.isLetter() }) return false
+        val dictionaryGroup = currentlyPreferredDictionaryGroup
+        val lowerCased = trimmed.lowercase(dictionaryGroup.locale)
+        if (listOf(trimmed, lowerCased).any { isValidWord(it, DICTIONARY_TYPES_EXCLUDING_HISTORY, dictionaryGroup) }) {
+            return false
+        }
+        val wordToSave = if (wasAutoCapitalized) lowerCased else trimmed
+        // Record twice so it immediately passes the unknown-word learning threshold
+        sessionWordBoost?.recordWord(wordToSave, false)
+        sessionWordBoost?.recordWord(wordToSave, false)
+        putWordIntoValidSpellingWordCache("learnAndSaveTypedWord", wordToSave)
+
+        val nowSec = (System.currentTimeMillis() / 1000).toInt()
+        val targetGroup = groupForLearning(wordToSave)
+        addWordToUserHistory(
+            targetGroup, NgramContext.EMPTY_PREV_WORDS_INFO, wordToSave,
+            false, nowSec, false
+        )
+
+        val userDict = dictionaryGroup.getSubDict(Dictionary.TYPE_USER)
+        if (userDict != null && !userDict.isInDictionary(wordToSave)) {
+            userDict.addUnigramEntry(wordToSave, 250, null, 0, false, false, nowSec)
+            scope.launch {
+                runCatching {
+                    val localeToUse = if (dictionaryGroup.locale.language.isNullOrEmpty()) null else dictionaryGroup.locale
+                    UserDictionary.Words.addWord(userDict.mContext, wordToSave, 250, null, localeToUse)
+                    Log.i(TAG, "Saved tapped typed word to personal dictionary for locale $localeToUse")
+                }.onFailure {
+                    Log.w(TAG, "Failed to save tapped typed word to personal dictionary", it)
+                }
+            }
+        }
+        return true
+    }
+
     private fun addWordToUserHistory(
         dictionaryGroup: DictionaryGroup, ngramContext: NgramContext, word: String, wasAutoCapitalized: Boolean,
         timeStampInSeconds: Int, blockPotentiallyOffensive: Boolean
