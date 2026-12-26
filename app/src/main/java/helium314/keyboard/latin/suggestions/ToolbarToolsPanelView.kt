@@ -117,7 +117,7 @@ class ToolbarToolsPanelView @JvmOverloads constructor(
         scrollView.scrollTo(0, 0)
 
         val prefs = context.prefs()
-        val topKeys = (getEnabledToolbarKeys(prefs) + getPinnedToolbarKeys(prefs)).toSet()
+        val topKeys = (getEnabledToolbarKeys(prefs) + ToolbarKey.VOICE).toSet()
         val allKeys = getAllAvailableToolbarKeys(prefs)
         val drawerKeys = allKeys.filterNot { it in topKeys }.ifEmpty { allKeys }
 

@@ -425,7 +425,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val suppressToolbarForAutofill = isExternalSuggestionVisible && (isPassword || !isToolbarManuallyOpen || isVoiceActive)
             val forceToolbar = mode == ToolbarMode.TOOLBAR_KEYS && !suppressToolbarForAutofill
             val effectiveToolbarVisible = !suppressToolbarForAutofill && (forceToolbar || toolbarVisible)
-            val keepPinnedWithToolbar = Settings.getValues().mAutoHidePinnedKeys
+            val keepPinnedWithToolbar = mode == ToolbarMode.EXPANDABLE || Settings.getValues().mAutoHidePinnedKeys
             val showPinned = !locked && (!effectiveToolbarVisible || keepPinnedWithToolbar) && mode != ToolbarMode.SUGGESTION_STRIP && !isVoiceActive
             val duration = Settings.getAnimationDuration(60)
             val prevToolbarVisible = toolbarContainer.isVisible
@@ -1776,10 +1776,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Toolbar keys setup
         // Always populate toolbar keys if mode allows, visibility handled in updateKeys
         if (mToolbarMode == ToolbarMode.TOOLBAR_KEYS || mToolbarMode == ToolbarMode.EXPANDABLE) {
-            val keysToRender = if (isSplitToolbar || mToolbarMode == ToolbarMode.TOOLBAR_KEYS || !Settings.getValues().mAutoHidePinnedKeys) {
+            val keysToRender = if (isSplitToolbar || mToolbarMode == ToolbarMode.TOOLBAR_KEYS) {
                 getEnabledToolbarKeys(context.prefs())
             } else {
-                getEnabledToolbarKeys(context.prefs()).filterNot { it in pinnedKeysList }
+                // In expandable mode, VOICE is anchored on the far right in pinnedKeys so it stays
+                // visible alongside both the toolbar and full-width suggestions.
+                getEnabledToolbarKeys(context.prefs()).filterNot { it == ToolbarKey.VOICE }
             }
             for (key in keysToRender) {
                 if (key == ToolbarKey.GIF && isPassword) continue
@@ -1793,9 +1795,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
 
-        // Only draw pinned keys if not in split mode
+        // Only anchor the circular Voice button on the right in expandable mode so suggestions
+        // always span the full width between the left menu button and the right Voice button.
         if (!isSplitToolbar && !Settings.getValues().mSuggestionStripHiddenPerUserSettings) {
-            for (pinnedKey in pinnedKeysList) {
+            val rightKeys = if (mToolbarMode == ToolbarMode.EXPANDABLE) listOf(ToolbarKey.VOICE) else pinnedKeysList
+            for (pinnedKey in rightKeys) {
                 if (pinnedKey == ToolbarKey.GIF && isPassword) continue
                 val button = createToolbarKey(context, pinnedKey)
                 button.layoutParams = LinearLayout.LayoutParams(effectiveDim, effectiveDim).apply {
