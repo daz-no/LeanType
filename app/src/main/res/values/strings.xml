@@ -1338,6 +1338,12 @@ New dictionary:
     <string name="theme_name_pure_black" tools:keep="@string/theme_name_pure_black">Pure Black (dimmed)</string>
     <string name="theme_name_deep_sea" tools:keep="@string/theme_name_deep_sea">Deep Sea</string>
     <string name="theme_name_pastel" tools:keep="@string/theme_name_pastel">Pastel</string>
+    <string name="theme_name_oneui_light" tools:keep="@string/theme_name_oneui_light">One UI Light</string>
+    <string name="theme_name_oneui_dark" tools:keep="@string/theme_name_oneui_dark">One UI Dark</string>
+    <string name="theme_name_oneui_blue" tools:keep="@string/theme_name_oneui_blue">One UI Blue</string>
+    <string name="theme_name_material_you_light" tools:keep="@string/theme_name_material_you_light">Material You Light</string>
+    <string name="theme_name_material_you_dark" tools:keep="@string/theme_name_material_you_dark">Material You Dark</string>
+    <string name="theme_name_material_you_sage" tools:keep="@string/theme_name_material_you_sage">Material You Sage</string>
     <!-- Theme name for user-defined theme night mode theme -->
     <!-- Text when determining color automatically -->
     <string name="auto_user_color">Choose color automatically</string>

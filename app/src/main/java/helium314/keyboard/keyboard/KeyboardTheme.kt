@@ -82,11 +82,19 @@ private constructor(val themeId: Int, val mStyleId: Int) {
         const val THEME_PURE_BLACK = "pure_black"
         const val THEME_DEEP_SEA = "deep_sea"
         const val THEME_PASTEL = "pastel"
+        const val THEME_ONEUI_LIGHT = "oneui_light"
+        const val THEME_ONEUI_DARK = "oneui_dark"
+        const val THEME_ONEUI_BLUE = "oneui_blue"
+        const val THEME_MATERIAL_YOU_LIGHT = "material_you_light"
+        const val THEME_MATERIAL_YOU_DARK = "material_you_dark"
+        const val THEME_MATERIAL_YOU_SAGE = "material_you_sage"
         /** built-in names added after users could already have saved themes under them */
         val NEWER_THEMES = setOf(
             THEME_DYNAMIC_VIVID, THEME_WARM_NIGHT, THEME_HIGH_CONTRAST_LIGHT, THEME_HIGH_CONTRAST_DARK,
             THEME_ARCTIC, THEME_SOLAR_LIGHT, THEME_SOLAR_DARK, THEME_OCEAN, THEME_DYNAMIC_SUBTLE,
             THEME_CLEAN_LIGHT, THEME_CLEAN_DARK, THEME_GRAPHITE, THEME_PURE_BLACK, THEME_DEEP_SEA, THEME_PASTEL,
+            THEME_ONEUI_LIGHT, THEME_ONEUI_DARK, THEME_ONEUI_BLUE,
+            THEME_MATERIAL_YOU_LIGHT, THEME_MATERIAL_YOU_DARK, THEME_MATERIAL_YOU_SAGE,
         )
         /** names that user themes can't be given, whether or not the theme is currently available */
         private val BUILT_IN_THEMES = NEWER_THEMES + setOf(
@@ -95,6 +103,12 @@ private constructor(val themeId: Int, val mStyleId: Int) {
             THEME_INDIGO, THEME_MINT_AND_PINK, THEME_PINK, THEME_SAND, THEME_VIOLETTE,
         )
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
+            if (!isNight) THEME_ONEUI_LIGHT else null,
+            THEME_ONEUI_DARK,
+            THEME_ONEUI_BLUE,
+            if (!isNight) THEME_MATERIAL_YOU_LIGHT else null,
+            THEME_MATERIAL_YOU_DARK,
+            if (!isNight) THEME_MATERIAL_YOU_SAGE else null,
             if (!isNight) THEME_LIGHT else null,
             if (!isNight) THEME_LEANBITLAB_LIGHT else null,
             THEME_LEANBITLAB_DARK,
@@ -235,6 +249,12 @@ private constructor(val themeId: Int, val mStyleId: Int) {
                 THEME_PURE_BLACK -> simple("#8AB4F8", "#000000", "#141414", "#222222", "#D6D6D6", "#8A8A8A", "#8AB4F8", "#F28AB8")
                 THEME_DEEP_SEA -> simple("#4FC3F7", "#0A1A26", "#12283A", "#1A3549", "#E1F2FB", "#8BA9BC", "#4FC3F7", "#FF8A80")
                 THEME_PASTEL -> simple("#9E63CC", "#F3ECF7", "#FFFFFF", "#E3D3EE", "#3A2A45", "#7D6A8A", "#7B3BB0", "#C2185B")
+                THEME_ONEUI_LIGHT -> simple("#0381FE", "#ECEFF2", "#FCFCFD", "#D7DCE3", "#18191B", "#6C727A", "#0381FE", "#18191B")
+                THEME_ONEUI_DARK -> simple("#3E91FF", "#141416", "#2B2B2E", "#1F1F22", "#FAFAFC", "#9A9CA3", "#5CA3FF", "#FAFAFC")
+                THEME_ONEUI_BLUE -> simple("#387AFF", "#111A27", "#1E2D40", "#172333", "#F2F6FC", "#8FA4BE", "#6CA3FF", "#F2F6FC")
+                THEME_MATERIAL_YOU_LIGHT -> simple("#0B57D0", "#E8EEF6", "#FFFFFF", "#D3E3FD", "#1F1F1F", "#5F6368", "#0B57D0", "#1F1F1F")
+                THEME_MATERIAL_YOU_DARK -> simple("#4C75A3", "#1C2A3A", "#2E4156", "#243547", "#E8F0FA", "#9EB4CC", "#8AB4F8", "#E8F0FA")
+                THEME_MATERIAL_YOU_SAGE -> simple("#146C43", "#E4EDE7", "#FFFFFF", "#C7DDD0", "#16241C", "#52685B", "#146C43", "#16241C")
                 THEME_LEANBITLAB_LIGHT -> DefaultColors(
                     themeStyle,
                     hasBorders,

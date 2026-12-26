@@ -51,4 +51,20 @@ class KeyboardThemeTest {
         assertEquals(colors(KeyboardTheme.THEME_DARK, true), colors(KeyboardTheme.THEME_DYNAMIC, true))
         assertEquals(colors(KeyboardTheme.THEME_LIGHT, false), colors(KeyboardTheme.THEME_DYNAMIC, false))
     }
+
+    @Test fun oneUiAndMaterialYouThemesResolveAndAreProtected() {
+        val added = listOf(
+            KeyboardTheme.THEME_ONEUI_LIGHT,
+            KeyboardTheme.THEME_ONEUI_DARK,
+            KeyboardTheme.THEME_ONEUI_BLUE,
+            KeyboardTheme.THEME_MATERIAL_YOU_LIGHT,
+            KeyboardTheme.THEME_MATERIAL_YOU_DARK,
+            KeyboardTheme.THEME_MATERIAL_YOU_SAGE,
+        )
+        for (name in added) {
+            val colors = KeyboardTheme.getThemeColors(name, KeyboardTheme.STYLE_ROUNDED, context, context.prefs(), false)
+            assertNotEquals(colors.get(ColorType.MAIN_BACKGROUND), colors.get(ColorType.KEY_TEXT))
+            assertNotEquals(name, KeyboardTheme.getUnusedThemeName(name, context.prefs()))
+        }
+    }
 }
