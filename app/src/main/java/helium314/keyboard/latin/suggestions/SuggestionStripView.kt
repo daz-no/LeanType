@@ -114,6 +114,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val dividerViews = ArrayList<View>()
     private lateinit var layoutHelper: SuggestionStripLayoutHelper
     private val deleteModeRunnables = mutableMapOf<TextView, Runnable>()
+    private var pendingAutoShowToolbarRunnable: Runnable? = null
+
+    private fun cancelPendingAutoShowToolbar() {
+        pendingAutoShowToolbarRunnable?.let { removeCallbacks(it) }
+        pendingAutoShowToolbarRunnable = null
+    }
 
     init {
         val inflater = LayoutInflater.from(context)
@@ -394,7 +400,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         else {
             newLayoutDirection = if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
             direction = if (isRtlLanguage) -1 else 1
-            toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
+            toolbarExpandKey.scaleX = 1f
         }
         layoutDirection = newLayoutDirection
         suggestionsStrip.layoutDirection = newLayoutDirection
@@ -436,20 +442,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
             if (nextToolbarVisible) {
                 toolbarContainer.isVisible = true
+                toolbarContainer.translationX = 0f
                 if (duration > 0L && isAttachedToWindow && !prevToolbarVisible) {
-                    toolbarContainer.alpha = 0.5f
-                    toolbarContainer.translationX = 4f * resources.displayMetrics.density * direction
+                    toolbarContainer.alpha = 0.6f
                     toolbarContainer.animate()?.cancel()
                     toolbarContainer.animate()
                         ?.alpha(1f)
-                        ?.translationX(0f)
                         ?.setDuration(duration)
                         ?.setInterpolator(TOOLBAR_INTERPOLATOR)
                         ?.start()
                 } else {
                     toolbarContainer.animate()?.cancel()
                     toolbarContainer.alpha = 1f
-                    toolbarContainer.translationX = 0f
                 }
             } else {
                 toolbarContainer.animate()?.cancel()
@@ -501,19 +505,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
 
-        val targetScaleX = (if (toolbarVisible && !locked) -1f else 1f) * direction
-        val duration = Settings.getAnimationDuration(60)
-        if (duration > 0L && isAttachedToWindow && toolbarExpandKey.scaleX != targetScaleX) {
-            toolbarExpandKey.animate()?.cancel()
-            toolbarExpandKey.animate()
-                ?.scaleX(targetScaleX)
-                ?.setDuration(duration)
-                ?.setInterpolator(TOOLBAR_INTERPOLATOR)
-                ?.start()
-        } else {
-            toolbarExpandKey.animate()?.cancel()
-            toolbarExpandKey.scaleX = targetScaleX
-        }
+        toolbarExpandKey.animate()?.cancel()
+        toolbarExpandKey.scaleX = 1f
 
         if (toolbarContainer.width == 0 || !toolbarContainer.isLaidOut) {
             toolbarContainer.post { applyToolbarKeyLayoutParams(toolbarContainer.isVisible) }
@@ -529,12 +522,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     /** Collapse the toolbar and show suggestions instead. Called from LatinIME.onStartInputView() or for auto-hide. */
     fun foldToolbar(saveState: Boolean = false) {
+        cancelPendingAutoShowToolbar()
         isToolbarManuallyOpen = false
         setToolbarVisibility(false, saveState = saveState)
     }
 
     fun setToolbarToolsPanelOpen(open: Boolean) {
         if (isToolbarToolsPanelOpen == open) return
+        cancelPendingAutoShowToolbar()
         isToolbarToolsPanelOpen = open
         updateExpandKeyAppearance()
         val settingsValues = Settings.getValues()
@@ -629,13 +624,24 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // and we can compute the accurate available width between the expand key and pinned keys.
         if (settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE && !settingsValues.mSplitToolbar) {
             val hasNoSuggestions = (suggestions.isEmpty || suggestions.isPunctuationSuggestions) && !isMissingDict
-            val shouldShow = when {
-                isToolbarManuallyOpen -> true
-                settingsValues.mAutoShowToolbarNoSuggestions && hasNoSuggestions -> true
-                settingsValues.mAutoHideToolbar && !hasNoSuggestions -> false
-                else -> false
+            cancelPendingAutoShowToolbar()
+            when {
+                isToolbarManuallyOpen || isToolbarToolsPanelOpen -> setToolbarVisibility(true, saveState = false)
+                settingsValues.mAutoShowToolbarNoSuggestions && hasNoSuggestions -> {
+                    if (!toolbarContainer.isVisible) {
+                        val runnable = Runnable {
+                            pendingAutoShowToolbarRunnable = null
+                            if (!isToolbarToolsPanelOpen && (suggestedWords.isEmpty || suggestedWords.isPunctuationSuggestions)) {
+                                setToolbarVisibility(true, saveState = false)
+                            }
+                        }
+                        pendingAutoShowToolbarRunnable = runnable
+                        postDelayed(runnable, AUTO_SHOW_TOOLBAR_DEBOUNCE_MS)
+                    }
+                }
+                settingsValues.mAutoHideToolbar && !hasNoSuggestions -> setToolbarVisibility(false, saveState = false)
+                else -> setToolbarVisibility(false, saveState = false)
             }
-            setToolbarVisibility(shouldShow, saveState = false)
         }
 
         val fallbackStripWidth = computeAvailableSuggestionsStripWidth(settingsValues)
@@ -1071,6 +1077,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        cancelPendingAutoShowToolbar()
         hideLoadingAnimation()
         context.prefs().unregisterOnSharedPreferenceChangeListener(this)
         dismissMoreSuggestionsPanel()
@@ -2118,6 +2125,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         private const val DEBUG_INFO_TEXT_SIZE_IN_DIP = 6.5f
         // Smallest toolbar key in floating mode, so icons stay tappable on a small keyboard
         private const val MIN_FLOATING_TOOLBAR_KEY_DP = 30
+        private const val AUTO_SHOW_TOOLBAR_DEBOUNCE_MS = 220L
         private val TAG = SuggestionStripView::class.java.simpleName
     }
 }
